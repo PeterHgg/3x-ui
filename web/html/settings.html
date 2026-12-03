@@ -944,7 +944,7 @@
       this.entryProtocol = window.location.protocol;
       this.entryIsIP = this._isIp(this.entryHost);
       await this.getAllSetting();
-      if (this.allSetting.clashVipEnabled) {
+      if (this.allSetting.clashVipEnabled && !this.allSetting.clashVipAllUsers) {
         await this.loadClashVipUsers();
       }
       await this.loadInboundTags();

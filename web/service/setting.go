@@ -110,6 +110,7 @@ var defaultValueMap = map[string]string{
 	"clashXcdnMode":        "wetest",
 	"clashXcdnCnameTarget": "saas.sin.fan",
 	"clashVipEnabled":      "false",
+	"clashVipAllUsers":     "false",
 	"clashVipServer":       "",
 	"clashVipPort":         "0",
 	"clashVipUsers":        "",

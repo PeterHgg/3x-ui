@@ -202,13 +202,20 @@ rules:
         </a-setting-list-item>
         <a-setting-list-item paddings="small">
             <template #title>启用 VIP 线路</template>
-            <template #description>默认关闭。仅为选中的 VMess / Trojan 用户在 Clash 订阅里增加 VIP 透传节点，节点只加入「🚀 手动切换」。</template>
+            <template #description>默认关闭。为指定范围的 VMess / Trojan 用户在 Clash 订阅里增加「💎 VIP线路」，节点只加入「🚀 手动切换」。</template>
             <template #control>
-                <a-switch v-model="allSetting.clashVipEnabled" @change="$event && loadClashVipUsers()"></a-switch>
+                <a-switch v-model="allSetting.clashVipEnabled" @change="$event && !allSetting.clashVipAllUsers && loadClashVipUsers()"></a-switch>
             </template>
         </a-setting-list-item>
         <template v-if="allSetting.clashVipEnabled">
             <a-setting-list-item paddings="small">
+                <template #title>对全部用户生效</template>
+                <template #description>开启后，所有 VMess / Trojan 用户更新 Clash 订阅时都会获得 VIP 节点。关闭后恢复为仅对下方选中的用户生效，原名单会保留。</template>
+                <template #control>
+                    <a-switch v-model="allSetting.clashVipAllUsers" @change="!$event && loadClashVipUsers()"></a-switch>
+                </template>
+            </a-setting-list-item>
+            <a-setting-list-item v-if="!allSetting.clashVipAllUsers" paddings="small">
                 <template #title>VIP 用户</template>
                 <template #description>可多选。相同 VMess UUID 或 Trojan 密码的多个入站只需选一次。</template>
                 <template #control>

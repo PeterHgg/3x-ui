@@ -63,6 +63,7 @@ class AllSetting {
         this.clashXcdnMode = "wetest";
         this.clashXcdnCnameTarget = "saas.sin.fan";
         this.clashVipEnabled = false;
+        this.clashVipAllUsers = false;
         this.clashVipServer = "";
         this.clashVipPort = 0;
         this.clashVipUsers = "";

@@ -16,17 +16,19 @@ func ClashVIPUserKey(protocol, credential string) string {
 	return hex.EncodeToString(fingerprint[:])
 }
 
-// GetClashVIPEndpoint returns an endpoint only for an enabled and selected subscription.
+// GetClashVIPEndpoint returns an endpoint when VIP is enabled and the subscription is in scope.
 func (s *SettingService) GetClashVIPEndpoint(protocol, credential string) (string, int) {
-	if credential == "" {
+	if credential == "" || (protocol != "vmess" && protocol != "trojan") {
 		return "", 0
 	}
 	if enabled, err := s.getBool("clashVipEnabled"); err != nil || !enabled {
 		return "", 0
 	}
-	users, err := s.getString("clashVipUsers")
-	if err != nil || !slices.Contains(strings.Split(users, ","), ClashVIPUserKey(protocol, credential)) {
-		return "", 0
+	if allUsers, _ := s.getBool("clashVipAllUsers"); !allUsers {
+		users, err := s.getString("clashVipUsers")
+		if err != nil || !slices.Contains(strings.Split(users, ","), ClashVIPUserKey(protocol, credential)) {
+			return "", 0
+		}
 	}
 	server, err := s.getString("clashVipServer")
 	if err != nil || server == "" {

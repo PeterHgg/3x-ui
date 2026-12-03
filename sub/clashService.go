@@ -188,6 +188,7 @@ func (s *ClashService) generateCDNProxies(baseNodes []*model.Inbound, cdnDomain 
 
 // generateVIPProxies keeps the original xcdn TLS and WebSocket destination while changing the TCP endpoint.
 func (s *ClashService) generateVIPProxies(inbounds []*model.Inbound, destination, server string, port int, uuid, password string) []ClashProxy {
+	const suffix = " 💎 VIP线路"
 	var proxies []ClashProxy
 	seen := make(map[string]bool)
 	for _, inbound := range inbounds {
@@ -195,13 +196,13 @@ func (s *ClashService) generateVIPProxies(inbounds []*model.Inbound, destination
 		if name == "" {
 			name = "Default"
 		}
-		if seen[name+" VIP线路"] {
+		if seen[name+suffix] {
 			name = fmt.Sprintf("%s [#%d]", name, inbound.Id)
-			for seen[name+" VIP线路"] {
+			for seen[name+suffix] {
 				name += "#"
 			}
 		}
-		name += " VIP线路"
+		name += suffix
 
 		var proxy ClashProxy
 		switch {

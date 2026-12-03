@@ -62,7 +62,7 @@ func TestClashVIPSubscription(t *testing.T) {
 	vipNodes := func(c ClashConfig) []ClashProxy {
 		var nodes []ClashProxy
 		for _, p := range c.Proxies {
-			if strings.HasSuffix(p.Name, " VIP线路") {
+			if strings.HasSuffix(p.Name, " 💎 VIP线路") {
 				nodes = append(nodes, p)
 			}
 		}
@@ -73,8 +73,8 @@ func TestClashVIPSubscription(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if all.ClashVIPEnabled {
-		t.Fatal("VIP must be disabled by default")
+	if all.ClashVIPEnabled || all.ClashVIPAllUsers {
+		t.Fatal("VIP and all-users mode must be disabled by default")
 	}
 	all.ClashVIPUsers = service.ClashVIPUserKey("vmess", vmessID) + "," + service.ClashVIPUserKey("trojan", trojanPassword)
 	all.ClashVIPServer = "vip.example.com"
@@ -105,7 +105,7 @@ func TestClashVIPSubscription(t *testing.T) {
 	all.ClashVIPPort = 13570
 	save()
 
-	check := func(config ClashConfig, wantPaths map[string]string, protocol string) {
+	check := func(config ClashConfig, wantPaths map[string]string, protocol, credential string) {
 		t.Helper()
 		nodes := vipNodes(config)
 		if len(nodes) != len(wantPaths) {
@@ -116,10 +116,10 @@ func TestClashVIPSubscription(t *testing.T) {
 				p.WSOptions == nil || p.WSOptions.Path != wantPaths[p.Name] || p.WSOptions.Headers["Host"] != upstream {
 				t.Fatalf("unexpected VIP endpoint or WebSocket settings: %s", p.Name)
 			}
-			if protocol == "vmess" && (p.UUID != vmessID || !p.TLS || p.ServerName != upstream) {
+			if protocol == "vmess" && (p.UUID != credential || !p.TLS || p.ServerName != upstream) {
 				t.Fatalf("VMess UUID or TLS changed for %s", p.Name)
 			}
-			if protocol == "trojan" && (p.Password != trojanPassword || p.SNI != upstream || !p.SkipCertVerify) {
+			if protocol == "trojan" && (p.Password != credential || p.SNI != upstream || !p.SkipCertVerify) {
 				t.Fatalf("Trojan password or TLS changed for %s", p.Name)
 			}
 			if config.ProxyGroups[0].Type != "select" || !slices.Contains(config.ProxyGroups[0].Proxies, p.Name) {
@@ -137,21 +137,46 @@ func TestClashVIPSubscription(t *testing.T) {
 	if got := vmess.ProxyGroups[0].Proxies; len(got) < len(existingChoices) || !slices.Equal(got[:len(existingChoices)], existingChoices) {
 		t.Fatal("VIP changed the existing manual selection order")
 	}
-	check(vmess, map[string]string{"线路A VIP线路": "/rn", "线路B VIP线路": "/sc"}, "vmess")
+	check(vmess, map[string]string{"线路A 💎 VIP线路": "/rn", "线路B 💎 VIP线路": "/sc"}, "vmess", vmessID)
 	for _, p := range vmess.Proxies {
-		if !strings.HasSuffix(p.Name, " VIP线路") && (p.Port != 443 || p.ServerName != "" || p.WSOptions.Headers["Host"] != "") {
+		if !strings.HasSuffix(p.Name, " 💎 VIP线路") && (p.Port != 443 || p.ServerName != "" || p.WSOptions.Headers["Host"] != "") {
 			t.Fatal("ordinary CDN settings changed")
 		}
 	}
-	check(get("", trojanPassword), map[string]string{"线路C VIP线路": "/tr"}, "trojan")
+	check(get("", trojanPassword), map[string]string{"线路C 💎 VIP线路": "/tr"}, "trojan", trojanPassword)
 	if len(vipNodes(get(otherID, ""))) != 0 || len(vipNodes(get("", vmessID))) != 0 {
 		t.Fatal("VIP must require an exact protocol and credential match")
 	}
 
+	all.ClashVIPAllUsers = true
+	save()
+	persisted, err := settings.GetAllSetting()
+	if err != nil || !persisted.ClashVIPAllUsers || persisted.ClashVIPUsers != all.ClashVIPUsers {
+		t.Fatalf("all-users mode or original selection not retained: %v", err)
+	}
+	check(get(otherID, ""), map[string]string{"线路A 💎 VIP线路": "/rn"}, "vmess", otherID)
+	check(get("", vmessID), map[string]string{"线路D 💎 VIP线路": "/same"}, "trojan", vmessID)
+	if _, err := s.GenerateClashConfig("unknown-uuid", "", "example.com", 2, "cdn", "https://example.com", 2096, "", "", ""); err == nil {
+		t.Fatal("all-users mode must not allow unknown credentials")
+	}
+
+	all.ClashVIPEnabled = false
+	save()
+	if len(vipNodes(get(otherID, ""))) != 0 || len(vipNodes(get("", trojanPassword))) != 0 {
+		t.Fatal("VIP master switch must override all-users mode")
+	}
+	all.ClashVIPEnabled = true
+	all.ClashVIPAllUsers = false
+	save()
+	if len(vipNodes(get(otherID, ""))) != 0 || len(vipNodes(get("", vmessID))) != 0 {
+		t.Fatal("disabling all-users mode must restore the selection")
+	}
+	check(get("", trojanPassword), map[string]string{"线路C 💎 VIP线路": "/tr"}, "trojan", trojanPassword)
+
 	all.ClashXcdnEnabled = true
 	save()
 	vmess = get(vmessID, "")
-	check(vmess, map[string]string{"线路A VIP线路": "/rn", "线路B VIP线路": "/sc"}, "vmess")
+	check(vmess, map[string]string{"线路A 💎 VIP线路": "/rn", "线路B 💎 VIP线路": "/sc"}, "vmess", vmessID)
 	if !slices.Contains(vmess.ProxyGroups[0].Proxies, "线路A ⚡ 三网优选") {
 		t.Fatal("VIP must coexist with the existing xcdn nodes")
 	}

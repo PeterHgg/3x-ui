@@ -93,6 +93,7 @@ type AllSetting struct {
 	ClashXcdnMode        string `json:"clashXcdnMode" form:"clashXcdnMode"`               // XCDN DNS mode: wetest or cname
 	ClashXcdnCnameTarget string `json:"clashXcdnCnameTarget" form:"clashXcdnCnameTarget"` // XCDN cname target domain
 	ClashVIPEnabled      bool   `json:"clashVipEnabled" form:"clashVipEnabled"`
+	ClashVIPAllUsers     bool   `json:"clashVipAllUsers" form:"clashVipAllUsers"`
 	ClashVIPServer       string `json:"clashVipServer" form:"clashVipServer"`
 	ClashVIPPort         int    `json:"clashVipPort" form:"clashVipPort"`
 	ClashVIPUsers        string `json:"clashVipUsers" form:"clashVipUsers"`           // Comma-separated credential fingerprints
