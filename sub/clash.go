@@ -40,6 +40,8 @@ type ClashProxy struct {
 	Password       string          `yaml:"password,omitempty"`
 	UDP            bool            `yaml:"udp"`
 	TLS            bool            `yaml:"tls,omitempty"`
+	ServerName     string          `yaml:"servername,omitempty"` // VMess TLS SNI
+	SNI            string          `yaml:"sni,omitempty"`        // Trojan TLS SNI
 	SkipCertVerify bool            `yaml:"skip-cert-verify,omitempty"`
 	Network        string          `yaml:"network,omitempty"`
 	WSOptions      *ClashWSOptions `yaml:"ws-opts,omitempty"`
@@ -47,7 +49,8 @@ type ClashProxy struct {
 
 // WebSocket 选项
 type ClashWSOptions struct {
-	Path string `yaml:"path"`
+	Path    string            `yaml:"path"`
+	Headers map[string]string `yaml:"headers,omitempty"`
 }
 
 // 代理组
@@ -123,7 +126,7 @@ func (c *ClashConfig) ToYAML() string {
 	// Proxies
 	sb.WriteString("proxies:\n")
 	for _, proxy := range c.Proxies {
-		sb.WriteString(fmt.Sprintf("    - { name: %s, type: %s, server: %s, port: %d",
+		sb.WriteString(fmt.Sprintf("    - { name: %q, type: %s, server: %q, port: %d",
 			proxy.Name, proxy.Type, proxy.Server, proxy.Port))
 
 		if proxy.UUID != "" {
@@ -131,7 +134,13 @@ func (c *ClashConfig) ToYAML() string {
 				proxy.UUID, proxy.AlterID, proxy.Cipher))
 		}
 		if proxy.Password != "" {
-			sb.WriteString(fmt.Sprintf(", password: %s", proxy.Password))
+			sb.WriteString(fmt.Sprintf(", password: %q", proxy.Password))
+		}
+		if proxy.ServerName != "" {
+			sb.WriteString(fmt.Sprintf(", servername: %q", proxy.ServerName))
+		}
+		if proxy.SNI != "" {
+			sb.WriteString(fmt.Sprintf(", sni: %q", proxy.SNI))
 		}
 		if proxy.SkipCertVerify {
 			sb.WriteString(", skip-cert-verify: true")
@@ -146,7 +155,11 @@ func (c *ClashConfig) ToYAML() string {
 			sb.WriteString(fmt.Sprintf(", network: %s", proxy.Network))
 		}
 		if proxy.WSOptions != nil {
-			sb.WriteString(fmt.Sprintf(", ws-opts: { path: \"%s\" }", proxy.WSOptions.Path))
+			sb.WriteString(fmt.Sprintf(", ws-opts: { path: %q", proxy.WSOptions.Path))
+			if host := proxy.WSOptions.Headers["Host"]; host != "" {
+				sb.WriteString(fmt.Sprintf(", headers: { Host: %q }", host))
+			}
+			sb.WriteString(" }")
 		}
 
 		sb.WriteString(" }\n")
@@ -155,7 +168,7 @@ func (c *ClashConfig) ToYAML() string {
 	// Proxy Groups
 	sb.WriteString("\nproxy-groups:\n")
 	for _, group := range c.ProxyGroups {
-		sb.WriteString(fmt.Sprintf("    - { name: %s, type: %s", group.Name, group.Type))
+		sb.WriteString(fmt.Sprintf("    - { name: %q, type: %s", group.Name, group.Type))
 
 		if len(group.Proxies) > 0 {
 			sb.WriteString(", proxies: [")
@@ -163,7 +176,7 @@ func (c *ClashConfig) ToYAML() string {
 				if i > 0 {
 					sb.WriteString(", ")
 				}
-				sb.WriteString(proxy)
+				sb.WriteString(fmt.Sprintf("%q", proxy))
 			}
 			sb.WriteString("]")
 		}

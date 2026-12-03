@@ -151,6 +151,8 @@
       user: {},
       lang: LanguageManager.getLanguage(),
       inboundOptions: [],
+      clashVipUserOptions: [],
+      clashVipUsersLoading: false,
       remarkModels: { i: 'Inbound', e: 'Email', o: 'Other' },
       remarkSeparators: [' ', '-', '_', '@', ':', '~', '|', ',', '.', '/'],
       datepickerList: [{ name: 'Gregorian (Standard)', value: 'gregorian' }, { name: 'Jalalian (شمسی)', value: 'jalalian' }],
@@ -311,6 +313,18 @@
           }));
         } else {
           this.inboundOptions = [];
+        }
+      },
+      async loadClashVipUsers() {
+        if (this.clashVipUsersLoading) return;
+        this.clashVipUsersLoading = true;
+        try {
+          const msg = await HttpUtil.get("/panel/setting/clashVipUsers");
+          if (msg && msg.success && Array.isArray(msg.obj)) {
+            this.clashVipUserOptions = msg.obj;
+          }
+        } finally {
+          this.clashVipUsersLoading = false;
         }
       },
       async updateAllSetting() {
@@ -737,6 +751,10 @@
       },
     },
     computed: {
+      clashVipUserList: {
+        get() { return (this.allSetting.clashVipUsers || '').split(',').filter(Boolean); },
+        set(list) { this.allSetting.clashVipUsers = list.join(','); }
+      },
       ldapInboundTagList: {
         get: function () {
           const csv = this.allSetting.ldapInboundTags || "";
@@ -926,6 +944,9 @@
       this.entryProtocol = window.location.protocol;
       this.entryIsIP = this._isIp(this.entryHost);
       await this.getAllSetting();
+      if (this.allSetting.clashVipEnabled) {
+        await this.loadClashVipUsers();
+      }
       await this.loadInboundTags();
       while (true) {
         await PromiseUtil.sleep(1000);

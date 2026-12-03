@@ -74,8 +74,11 @@ func (s *ClientService) findInboundsByClientField(key, value, protocol string) (
 		query = query.Where("protocol = ?", protocol)
 	}
 
-	// Optimization: Filter at DB level first
-	query = query.Where("settings LIKE ?", "%"+value+"%")
+	// Keep the fast filter for plain credentials. JSON escapes can prevent a
+	// literal match in settings; those values are matched after decoding instead.
+	if encoded, err := json.Marshal(value); err == nil && string(encoded) == `"`+value+`"` {
+		query = query.Where("settings LIKE ?", "%"+value+"%")
+	}
 
 	if err := query.Find(&allInbounds).Error; err != nil {
 		return nil, err

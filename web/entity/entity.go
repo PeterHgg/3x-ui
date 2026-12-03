@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"math"
 	"net"
+	"regexp"
 	"strings"
 	"time"
 
@@ -91,12 +92,16 @@ type AllSetting struct {
 	ClashXcdnEnabled     bool   `json:"clashXcdnEnabled" form:"clashXcdnEnabled"`         // Enable xcdn three-network optimization nodes
 	ClashXcdnMode        string `json:"clashXcdnMode" form:"clashXcdnMode"`               // XCDN DNS mode: wetest or cname
 	ClashXcdnCnameTarget string `json:"clashXcdnCnameTarget" form:"clashXcdnCnameTarget"` // XCDN cname target domain
-	AliyunDnsInterval    int    `json:"aliyunDnsInterval" form:"aliyunDnsInterval"`       // Aliyun DNS auto update interval in minutes, 0 disables auto sync
-	AliyunAk             string `json:"aliyunAk" form:"aliyunAk"`                         // Aliyun AccessKey ID
-	AliyunSk             string `json:"aliyunSk" form:"aliyunSk"`                         // Aliyun AccessKey Secret
-	ClashCustomRules     string `json:"clashCustomRules" form:"clashCustomRules"`         // Custom Clash rules (append mode) (append mode)
-	ClashRuleProviders   string `json:"clashRuleProviders" form:"clashRuleProviders"`     // Custom Clash rule-providers JSON (full override)
-	ClashRules           string `json:"clashRules" form:"clashRules"`                     // Custom Clash rules list (full override)
+	ClashVIPEnabled      bool   `json:"clashVipEnabled" form:"clashVipEnabled"`
+	ClashVIPServer       string `json:"clashVipServer" form:"clashVipServer"`
+	ClashVIPPort         int    `json:"clashVipPort" form:"clashVipPort"`
+	ClashVIPUsers        string `json:"clashVipUsers" form:"clashVipUsers"`           // Comma-separated credential fingerprints
+	AliyunDnsInterval    int    `json:"aliyunDnsInterval" form:"aliyunDnsInterval"`   // Aliyun DNS auto update interval in minutes, 0 disables auto sync
+	AliyunAk             string `json:"aliyunAk" form:"aliyunAk"`                     // Aliyun AccessKey ID
+	AliyunSk             string `json:"aliyunSk" form:"aliyunSk"`                     // Aliyun AccessKey Secret
+	ClashCustomRules     string `json:"clashCustomRules" form:"clashCustomRules"`     // Custom Clash rules (append mode) (append mode)
+	ClashRuleProviders   string `json:"clashRuleProviders" form:"clashRuleProviders"` // Custom Clash rule-providers JSON (full override)
+	ClashRules           string `json:"clashRules" form:"clashRules"`                 // Custom Clash rules list (full override)
 
 	// LDAP settings
 	LdapEnable     bool   `json:"ldapEnable" form:"ldapEnable"`
@@ -123,6 +128,8 @@ type AllSetting struct {
 	// JSON subscription routing rules
 }
 
+var clashVIPHostname = regexp.MustCompile(`(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`)
+
 // CheckValid validates all settings in the AllSetting struct, checking IP addresses, ports, SSL certificates, and other configuration values.
 func (s *AllSetting) CheckValid() error {
 	if s.WebListen != "" {
@@ -145,6 +152,16 @@ func (s *AllSetting) CheckValid() error {
 
 	if s.SubPort <= 0 || s.SubPort > math.MaxUint16 {
 		return common.NewError("Sub port is not a valid port:", s.SubPort)
+	}
+
+	s.ClashVIPServer = strings.TrimSpace(s.ClashVIPServer)
+	if s.ClashVIPEnabled {
+		if net.ParseIP(s.ClashVIPServer) == nil && (len(s.ClashVIPServer) > 253 || !clashVIPHostname.MatchString(strings.TrimSuffix(s.ClashVIPServer, "."))) {
+			return common.NewError("VIP Server 必须是域名或 IP，不能带协议、路径或端口")
+		}
+		if s.ClashVIPPort <= 0 || s.ClashVIPPort > math.MaxUint16 {
+			return common.NewError("VIP Port 必须在 1–65535 之间")
+		}
 	}
 
 	if (s.SubPort == s.WebPort) && (s.WebListen == s.SubListen) {

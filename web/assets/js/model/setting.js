@@ -62,6 +62,10 @@ class AllSetting {
         this.clashXcdnEnabled = false;
         this.clashXcdnMode = "wetest";
         this.clashXcdnCnameTarget = "saas.sin.fan";
+        this.clashVipEnabled = false;
+        this.clashVipServer = "";
+        this.clashVipPort = 0;
+        this.clashVipUsers = "";
         this.aliyunDnsInterval = 15;
         this.aliyunAk = "";
         this.aliyunSk = "";

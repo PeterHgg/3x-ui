@@ -2,7 +2,9 @@ package controller
 
 import (
 	"errors"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v2/util/crypto"
@@ -48,6 +50,50 @@ func (a *SettingController) initRouter(g *gin.RouterGroup) {
 	g.POST("/updateAliyunDNS", a.updateAliyunDNS)
 	g.GET("/aliyunDNSStatus", a.getAliyunDNSStatus)
 	g.GET("/getDefaultJsonConfig", a.getDefaultXrayConfig)
+	g.GET("/clashVipUsers", a.getClashVIPUsers)
+}
+
+// getClashVIPUsers lists selectable clients without returning UUIDs or passwords.
+func (a *SettingController) getClashVIPUsers(c *gin.Context) {
+	inboundService := new(service.InboundService)
+	inbounds, err := inboundService.GetInbounds(session.GetLoginUser(c).Id)
+	if err != nil {
+		jsonMsg(c, "获取 VIP 用户列表失败", err)
+		return
+	}
+	type option struct {
+		Label string `json:"label"`
+		Value string `json:"value"`
+	}
+	options := make([]option, 0)
+	seen := make(map[string]bool)
+	for _, inbound := range inbounds {
+		if inbound.Protocol != "vmess" && inbound.Protocol != "trojan" {
+			continue
+		}
+		clients, err := inboundService.GetClients(inbound)
+		if err != nil {
+			continue
+		}
+		for _, client := range clients {
+			credential := client.ID
+			if inbound.Protocol == "trojan" {
+				credential = client.Password
+			}
+			key := service.ClashVIPUserKey(string(inbound.Protocol), credential)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			label := strings.ToUpper(string(inbound.Protocol)) + " · " + client.Email
+			if inbound.Remark != "" {
+				label += "（" + inbound.Remark + "）"
+			}
+			options = append(options, option{Label: label, Value: key})
+		}
+	}
+	slices.SortFunc(options, func(a, b option) int { return strings.Compare(a.Label, b.Label) })
+	jsonObj(c, options, nil)
 }
 
 // updateAliyunDNS triggers a manual sync of Aliyun DNS records for xcdn nodes.

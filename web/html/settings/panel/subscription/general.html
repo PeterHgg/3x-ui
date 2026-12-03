@@ -201,6 +201,40 @@ rules:
             </template>
         </a-setting-list-item>
         <a-setting-list-item paddings="small">
+            <template #title>启用 VIP 线路</template>
+            <template #description>默认关闭。仅为选中的 VMess / Trojan 用户在 Clash 订阅里增加 VIP 透传节点，节点只加入「🚀 手动切换」。</template>
+            <template #control>
+                <a-switch v-model="allSetting.clashVipEnabled" @change="$event && loadClashVipUsers()"></a-switch>
+            </template>
+        </a-setting-list-item>
+        <template v-if="allSetting.clashVipEnabled">
+            <a-setting-list-item paddings="small">
+                <template #title>VIP 用户</template>
+                <template #description>可多选。相同 VMess UUID 或 Trojan 密码的多个入站只需选一次。</template>
+                <template #control>
+                    <a-select v-model="clashVipUserList" mode="multiple" option-filter-prop="label" allow-clear
+                        :options="clashVipUserOptions" :loading="clashVipUsersLoading" :style="{ width: '100%' }"
+                        placeholder="搜索并选择用户"></a-select>
+                </template>
+            </a-setting-list-item>
+            <a-setting-list-item paddings="small">
+                <template #title>VIP Server</template>
+                <template #description>透传入口的域名或 IP，不带协议和端口。TLS SNI 和 WebSocket Host 仍使用原 xcdn 落地域名。</template>
+                <template #control>
+                    <a-input v-model="allSetting.clashVipServer" placeholder="vip.example.com"></a-input>
+                </template>
+            </a-setting-list-item>
+            <a-setting-list-item paddings="small">
+                <template #title>VIP Port</template>
+                <template #description>透传入口的 TCP 端口，例如 13570。</template>
+                <template #control>
+                    <a-input-number :min="1" :max="65535" :precision="0"
+                        :value="allSetting.clashVipPort || undefined" @change="allSetting.clashVipPort = $event || 0"
+                        :style="{ width: '100%' }" placeholder="13570"></a-input-number>
+                </template>
+            </a-setting-list-item>
+        </template>
+        <a-setting-list-item paddings="small">
             <template #title>启用三网优化节点 (xcdn)</template>
             <template #description>开启后会在生成的配置文件中为每个节点组额外生成一个带 x 前缀的节点（命名为 "组名 ⚡ 三网优选"）并优先放置在对应的负载均衡组内。同时支持根据 Wetest 优选 IP 自动更新阿里云 DNS 解析。</template>
             <template #control>

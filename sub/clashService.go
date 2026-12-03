@@ -59,8 +59,22 @@ func (s *ClashService) GenerateClashConfig(uuid, password, cdnDomain string, cou
 	// 生成 CDN 节点（按备注分组），如果开关开启，则额外生成 xcdn 节点
 	proxiesMap, orderedGroupNames, xcdnProxyNames := s.generateCDNProxies(baseNodes, cdnDomain, count, prefix, subPort, uuid, password, xcdnEnabled)
 
-	// 生成代理组
+	// VIP 使用与 xcdn 相同的落地域名，但可独立启用。
+	protocol, credential := "vmess", uuid
+	if uuid == "" {
+		protocol, credential = "trojan", password
+	}
+	vipServer, vipPort := settingService.GetClashVIPEndpoint(protocol, credential)
+	var vipProxies []ClashProxy
+	if vipServer != "" {
+		vipProxies = s.generateVIPProxies(baseNodes, fmt.Sprintf("x%s.%s", prefix, cdnDomain), vipServer, vipPort, uuid, password)
+	}
+
 	proxyGroups := s.generateProxyGroups(proxiesMap, orderedGroupNames, xcdnProxyNames)
+	// Append VIP after the existing choices so enabling it does not change the default selection.
+	for _, proxy := range vipProxies {
+		proxyGroups[0].Proxies = append(proxyGroups[0].Proxies, proxy.Name)
+	}
 
 	// 生成规则提供者（可被自定义完整覆盖）
 	ruleProviders := s.generateRuleProviders(origin, customRuleProviders)
@@ -69,7 +83,7 @@ func (s *ClashService) GenerateClashConfig(uuid, password, cdnDomain string, cou
 	rules := s.generateRules(customRules, fullRules)
 
 	// 展平所有代理用于配置文件
-	var allProxies []ClashProxy
+	allProxies := vipProxies
 	for _, ps := range proxiesMap {
 		allProxies = append(allProxies, ps...)
 	}
@@ -170,6 +184,43 @@ func (s *ClashService) generateCDNProxies(baseNodes []*model.Inbound, cdnDomain 
 	})
 
 	return proxiesMap, orderedGroupNames, xcdnProxyNames
+}
+
+// generateVIPProxies keeps the original xcdn TLS and WebSocket destination while changing the TCP endpoint.
+func (s *ClashService) generateVIPProxies(inbounds []*model.Inbound, destination, server string, port int, uuid, password string) []ClashProxy {
+	var proxies []ClashProxy
+	seen := make(map[string]bool)
+	for _, inbound := range inbounds {
+		name := inbound.Remark
+		if name == "" {
+			name = "Default"
+		}
+		if seen[name+" VIP线路"] {
+			name = fmt.Sprintf("%s [#%d]", name, inbound.Id)
+			for seen[name+" VIP线路"] {
+				name += "#"
+			}
+		}
+		name += " VIP线路"
+
+		var proxy ClashProxy
+		switch {
+		case inbound.Protocol == "vmess" && uuid != "":
+			proxy = s.createVMessProxyWithName(inbound, server, name, uuid)
+			proxy.ServerName = destination
+		case inbound.Protocol == "trojan" && password != "":
+			proxy = s.createTrojanProxyWithName(inbound, server, name, password)
+			proxy.SNI = destination
+		}
+		if proxy.Name == "" {
+			continue
+		}
+		proxy.Port = port
+		proxy.WSOptions.Headers = map[string]string{"Host": destination}
+		seen[proxy.Name] = true
+		proxies = append(proxies, proxy)
+	}
+	return proxies
 }
 
 // 获取 WebSocket 路径
