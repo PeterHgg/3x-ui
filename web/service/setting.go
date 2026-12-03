@@ -113,6 +113,7 @@ var defaultValueMap = map[string]string{
 	"clashVipAllUsers":     "false",
 	"clashVipServer":       "",
 	"clashVipPort":         "0",
+	"clashVipSni":          "",
 	"clashVipUsers":        "",
 	"aliyunDnsInterval":    "15",
 	"aliyunAk":             "",

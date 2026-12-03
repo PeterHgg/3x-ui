@@ -59,15 +59,19 @@ func (s *ClashService) GenerateClashConfig(uuid, password, cdnDomain string, cou
 	// 生成 CDN 节点（按备注分组），如果开关开启，则额外生成 xcdn 节点
 	proxiesMap, orderedGroupNames, xcdnProxyNames := s.generateCDNProxies(baseNodes, cdnDomain, count, prefix, subPort, uuid, password, xcdnEnabled)
 
-	// VIP 使用与 xcdn 相同的落地域名，但可独立启用。
+	// VIP 默认沿用 xcdn 的 SNI 和 WebSocket Host，SNI 可以单独覆盖。
 	protocol, credential := "vmess", uuid
 	if uuid == "" {
 		protocol, credential = "trojan", password
 	}
-	vipServer, vipPort := settingService.GetClashVIPEndpoint(protocol, credential)
+	vipServer, vipPort, vipSNI := settingService.GetClashVIPEndpoint(protocol, credential)
 	var vipProxies []ClashProxy
 	if vipServer != "" {
-		vipProxies = s.generateVIPProxies(baseNodes, fmt.Sprintf("x%s.%s", prefix, cdnDomain), vipServer, vipPort, uuid, password)
+		wsHost := fmt.Sprintf("x%s.%s", prefix, cdnDomain)
+		if vipSNI == "" {
+			vipSNI = wsHost
+		}
+		vipProxies = s.generateVIPProxies(baseNodes, vipServer, vipPort, vipSNI, wsHost, uuid, password)
 	}
 
 	proxyGroups := s.generateProxyGroups(proxiesMap, orderedGroupNames, xcdnProxyNames)
@@ -186,8 +190,8 @@ func (s *ClashService) generateCDNProxies(baseNodes []*model.Inbound, cdnDomain 
 	return proxiesMap, orderedGroupNames, xcdnProxyNames
 }
 
-// generateVIPProxies keeps the original xcdn TLS and WebSocket destination while changing the TCP endpoint.
-func (s *ClashService) generateVIPProxies(inbounds []*model.Inbound, destination, server string, port int, uuid, password string) []ClashProxy {
+// generateVIPProxies sets the VIP TCP endpoint and TLS SNI without changing the WebSocket route.
+func (s *ClashService) generateVIPProxies(inbounds []*model.Inbound, server string, port int, sni, wsHost, uuid, password string) []ClashProxy {
 	const suffix = " 💎 VIP线路"
 	var proxies []ClashProxy
 	seen := make(map[string]bool)
@@ -208,16 +212,16 @@ func (s *ClashService) generateVIPProxies(inbounds []*model.Inbound, destination
 		switch {
 		case inbound.Protocol == "vmess" && uuid != "":
 			proxy = s.createVMessProxyWithName(inbound, server, name, uuid)
-			proxy.ServerName = destination
+			proxy.ServerName = sni
 		case inbound.Protocol == "trojan" && password != "":
 			proxy = s.createTrojanProxyWithName(inbound, server, name, password)
-			proxy.SNI = destination
+			proxy.SNI = sni
 		}
 		if proxy.Name == "" {
 			continue
 		}
 		proxy.Port = port
-		proxy.WSOptions.Headers = map[string]string{"Host": destination}
+		proxy.WSOptions.Headers = map[string]string{"Host": wsHost}
 		seen[proxy.Name] = true
 		proxies = append(proxies, proxy)
 	}

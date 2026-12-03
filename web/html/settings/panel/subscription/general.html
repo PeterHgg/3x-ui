@@ -226,7 +226,7 @@ rules:
             </a-setting-list-item>
             <a-setting-list-item paddings="small">
                 <template #title>VIP Server</template>
-                <template #description>透传入口的域名或 IP，不带协议和端口。TLS SNI 和 WebSocket Host 仍使用原 xcdn 落地域名。</template>
+                <template #description>透传入口的域名或 IP，不带协议和端口。</template>
                 <template #control>
                     <a-input v-model="allSetting.clashVipServer" placeholder="vip.example.com"></a-input>
                 </template>
@@ -238,6 +238,13 @@ rules:
                     <a-input-number :min="1" :max="65535" :precision="0"
                         :value="allSetting.clashVipPort || undefined" @change="allSetting.clashVipPort = $event || 0"
                         :style="{ width: '100%' }" placeholder="13570"></a-input-number>
+                </template>
+            </a-setting-list-item>
+            <a-setting-list-item paddings="small">
+                <template #title>VIP TLS SNI</template>
+                <template #description>填写透传规则允许的域名，不带协议、端口或路径。留空沿用原 xcdn 域名；此设置不改变 WebSocket Host。</template>
+                <template #control>
+                    <a-input v-model="allSetting.clashVipSni" placeholder="留空沿用 xcdn 域名" allow-clear></a-input>
                 </template>
             </a-setting-list-item>
         </template>

@@ -66,6 +66,7 @@ class AllSetting {
         this.clashVipAllUsers = false;
         this.clashVipServer = "";
         this.clashVipPort = 0;
+        this.clashVipSni = "";
         this.clashVipUsers = "";
         this.aliyunDnsInterval = 15;
         this.aliyunAk = "";

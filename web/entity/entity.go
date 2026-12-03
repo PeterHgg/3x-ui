@@ -96,6 +96,7 @@ type AllSetting struct {
 	ClashVIPAllUsers     bool   `json:"clashVipAllUsers" form:"clashVipAllUsers"`
 	ClashVIPServer       string `json:"clashVipServer" form:"clashVipServer"`
 	ClashVIPPort         int    `json:"clashVipPort" form:"clashVipPort"`
+	ClashVIPSNI          string `json:"clashVipSni" form:"clashVipSni"`
 	ClashVIPUsers        string `json:"clashVipUsers" form:"clashVipUsers"`           // Comma-separated credential fingerprints
 	AliyunDnsInterval    int    `json:"aliyunDnsInterval" form:"aliyunDnsInterval"`   // Aliyun DNS auto update interval in minutes, 0 disables auto sync
 	AliyunAk             string `json:"aliyunAk" form:"aliyunAk"`                     // Aliyun AccessKey ID
@@ -156,6 +157,14 @@ func (s *AllSetting) CheckValid() error {
 	}
 
 	s.ClashVIPServer = strings.TrimSpace(s.ClashVIPServer)
+	sni := strings.TrimSpace(s.ClashVIPSNI)
+	if sni != "" {
+		sni = strings.ToLower(strings.TrimSuffix(sni, "."))
+		if len(sni) > 253 || !strings.Contains(sni, ".") || net.ParseIP(sni) != nil || !clashVIPHostname.MatchString(sni) {
+			return common.NewError("VIP TLS SNI 必须是完整域名，不能带 IP、协议、路径、端口或通配符")
+		}
+	}
+	s.ClashVIPSNI = sni
 	if s.ClashVIPEnabled {
 		if net.ParseIP(s.ClashVIPServer) == nil && (len(s.ClashVIPServer) > 253 || !clashVIPHostname.MatchString(strings.TrimSuffix(s.ClashVIPServer, "."))) {
 			return common.NewError("VIP Server 必须是域名或 IP，不能带协议、路径或端口")
